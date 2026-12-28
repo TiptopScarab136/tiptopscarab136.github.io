@@ -1,0 +1,1996 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Google Timeline Visualizer</title>
+
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+.distance-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  background: #f4f6f9;
+}
+
+.distance-card {
+  background: white;
+  padding: 12px 18px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px #0001;
+  min-width: 150px;
+  flex: 1;
+}
+
+.distance-card span {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.distance-card strong {
+  display: block;
+  font-size: 22px;
+  margin-top: 5px;
+  color: #172554;
+}
+
+@media(max-width: 650px) {
+  .distance-card {
+    min-width: 120px;
+  }
+}
+
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    color: #202938;
+  }
+
+  header {
+    padding: 16px 22px;
+    background: #172554;
+    color: white;
+  }
+
+  header h2 {
+    margin: 0 0 5px;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 13px;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    background: white;
+    border-bottom: 1px solid #ddd;
+  }
+
+  button, input {
+    padding: 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+  }
+
+  button {
+    cursor: pointer;
+    background: #2563eb;
+    color: white;
+    border: none;
+  }
+
+  button:hover {
+    background: #1d4ed8;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .stat {
+    background: white;
+    border-radius: 8px;
+    padding: 14px;
+    box-shadow: 0 1px 3px #0001;
+  }
+
+  .stat strong {
+    display: block;
+    font-size: 23px;
+    margin-top: 5px;
+  }
+
+  #map {
+    height: calc(100vh - 260px);
+    min-height: 450px;
+    width: 100%;
+  }
+
+  .status {
+    padding: 8px 14px;
+    font-size: 13px;
+    color: #475569;
+    background: white;
+  }
+
+  @media(max-width: 650px) {
+    .stats {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    #map {
+      height: 65vh;
+    }
+  }
+  
+  /* ================================
+   MOBILE RESPONSIVE IMPROVEMENTS
+================================ */
+
+@media (max-width: 650px) {
+
+  header {
+    padding: 14px;
+  }
+
+  header h2 {
+    font-size: 19px;
+  }
+
+  header p {
+    font-size: 12px;
+  }
+
+  .toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .toolbar label {
+    font-size: 12px;
+    min-width: 0;
+  }
+
+  .toolbar input:not([type="checkbox"]) {
+    width: 100%;
+    max-width: 100%;
+    margin-top: 5px;
+  }
+
+  .toolbar button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .stat {
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .stat strong {
+    font-size: 19px;
+  }
+
+  .distance-panel {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .distance-card {
+    min-width: 0;
+    padding: 12px;
+  }
+
+  .distance-card strong {
+    font-size: 20px;
+  }
+
+  #map {
+    height: 65vh;
+    min-height: 350px;
+    width: 100%;
+  }
+
+  .status {
+    font-size: 12px;
+  }
+
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>The Don't Dry Up the Ocean-inator</h2>
+  <p>Live your sick AI timeline fantasies without AI</p>
+</header>
+
+<div class="toolbar">
+
+  <label>
+  <input type="checkbox" id="satelliteToggle">
+  Satellite imagery
+</label>
+
+  <button id="playAnimation">▶ Play animation</button>
+
+  <label>
+    Duration (seconds):
+    <input
+      type="number"
+      id="animationDuration"
+      value="60"
+      min="5"
+      max="3600"
+    >
+  </label>
+
+  <button id="recordAnimation">
+    Record & Download
+  </button>
+
+  <button id="stopAnimation">
+    Stop
+  </button>
+  
+  <label>
+    Select Timeline JSON:
+    <input type="file" id="fileInput" accept=".json,application/json">
+  </label>
+
+  <label>
+    From: (Ideally Jan 1st)
+    <input type="date" id="fromDate">
+  </label>
+
+  <label>
+    To(Just leave it be):
+    <input type="date" id="toDate">
+  </label>
+
+  <label>
+    <input type="checkbox" id="showVisits" checked>
+    Show visits
+  </label>
+
+  <label>
+    <input type="checkbox" id="showRaw">
+    Show raw GPS signals
+  </label>
+
+  <button id="resetBtn">Show all history</button>
+
+</div>
+
+<div class="stats">
+
+  <div class="stat">
+    GPS points
+    <strong id="pointCount">0</strong>
+  </div>
+
+  <div class="stat">
+    Journeys
+    <strong id="journeyCount">0</strong>
+  </div>
+
+  <div class="stat">
+    Places visited
+    <strong id="visitCount">0</strong>
+  </div>
+
+  <div class="stat">
+    Route distance
+    <strong id="distanceCount">0 km</strong>
+  </div>
+
+</div>
+
+<div id="status" class="status">
+  Select your Timeline.json file to begin.
+</div>
+
+<div class="distance-panel">
+  <div class="distance-card">
+    <span>Total distance</span>
+    <strong id="totalKm">0.0 km</strong>
+  </div>
+
+  <div class="distance-card">
+    <span>Distance travelled</span>
+    <strong id="travelledKm">0.0 km</strong>
+  </div>
+
+  <div class="distance-card">
+    <span>Current journey</span>
+    <strong id="currentKm">0.0 km</strong>
+  </div>
+</div>
+<div id="map"></div>
+
+<script>
+
+// ------------------------------------
+// 1. Initialize map and tile layers
+// ------------------------------------
+
+const map = L.map("map").setView([20, 0], 2);
+
+// Normal OpenStreetMap
+const streetLayer = L.tileLayer(
+  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap contributors",
+    crossOrigin: "anonymous"
+  }
+).addTo(map);
+
+// Satellite imagery - no API key required
+const satelliteLayer = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri"
+  }
+);
+
+// Satellite toggle
+document.getElementById("satelliteToggle")
+  .addEventListener("change", function () {
+
+    if (this.checked) {
+      map.removeLayer(streetLayer);
+      satelliteLayer.addTo(map);
+      activeBaseLayer = satelliteLayer;
+    } else {
+      map.removeLayer(satelliteLayer);
+      streetLayer.addTo(map);
+      activeBaseLayer = streetLayer;
+    }
+
+  });
+
+const routeLayer = L.layerGroup().addTo(map);
+const visitLayer = L.layerGroup().addTo(map);
+const rawLayer = L.layerGroup().addTo(map);
+
+// ------------------------------------
+// 2. Global data
+// ------------------------------------
+
+let timelineData = null;
+let activeBaseLayer = streetLayer;
+
+const colors = [
+  "#2563eb",
+  "#dc2626",
+  "#059669",
+  "#9333ea",
+  "#ea580c",
+  "#0891b2",
+  "#be123c",
+  "#4f46e5"
+];
+
+// ------------------------------------
+// 3. Parse coordinate strings
+// ------------------------------------
+
+function parseCoordinates(value) {
+
+  if (!value || typeof value !== "string") {
+    return null;
+  }
+
+  const match = value.match(
+    /(-?\d+(?:\.\d+)?)\s*°?\s*,\s*(-?\d+(?:\.\d+)?)/
+  );
+
+  if (!match) return null;
+
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 || lat > 90 ||
+    lng < -180 || lng > 180
+  ) {
+    return null;
+  }
+
+  return [lat, lng];
+}
+
+// ------------------------------------
+// 4. Extract Timeline paths
+// ------------------------------------
+
+function extractRoutes(data) {
+
+  const segments = data.semanticSegments || [];
+  const routes = [];
+
+  segments.forEach((segment, index) => {
+
+    if (!segment.timelinePath) return;
+
+    const points = [];
+
+    segment.timelinePath.forEach(item => {
+
+      const coords = parseCoordinates(item.point);
+
+      if (!coords) return;
+
+      points.push({
+        coords,
+        time: item.time || segment.startTime
+      });
+
+    });
+
+    if (points.length > 0) {
+
+      routes.push({
+        id: index,
+        points,
+        start: segment.startTime,
+        end: segment.endTime
+      });
+
+    }
+
+  });
+
+  return routes;
+}
+
+// ------------------------------------
+// 5. Extract visits
+// ------------------------------------
+
+function extractVisits(data) {
+
+  const visits = [];
+
+  (data.semanticSegments || []).forEach(segment => {
+
+    if (!segment.visit) return;
+
+    const candidate =
+      segment.visit.topCandidate || {};
+
+    const coords = parseCoordinates(
+      candidate.placeLocation?.latLng
+    );
+
+    if (!coords) return;
+
+    visits.push({
+      coords,
+      start: segment.startTime,
+      end: segment.endTime,
+      type: candidate.semanticType || "UNKNOWN",
+      probability: segment.visit.probability
+    });
+
+  });
+
+  return visits;
+}
+
+// ------------------------------------
+// 6. Extract raw GPS signals
+// ------------------------------------
+
+function extractRawSignals(data) {
+
+  const signals = [];
+
+  (data.rawSignals || []).forEach(signal => {
+
+    const position = signal.position;
+
+    if (!position?.LatLng) return;
+
+    const coords = parseCoordinates(position.LatLng);
+
+    if (!coords) return;
+
+    signals.push({
+      coords,
+      time: signal.timestamp,
+      accuracy: position.accuracyMeters
+    });
+
+  });
+
+  return signals.sort((a, b) =>
+    new Date(a.time) - new Date(b.time)
+  );
+}
+
+// ------------------------------------
+// 7. Distance calculation
+// ------------------------------------
+
+function calculateDistance(a, b) {
+
+  const toRad = degrees => degrees * Math.PI / 180;
+
+  const R = 6371;
+
+  const dLat = toRad(b[0] - a[0]);
+  const dLng = toRad(b[1] - a[1]);
+
+  const lat1 = toRad(a[0]);
+  const lat2 = toRad(b[0]);
+
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) *
+    Math.cos(lat2) *
+    Math.sin(dLng / 2) ** 2;
+
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+// ------------------------------------
+// 8. Date filtering
+// ------------------------------------
+
+function isInDateRange(date) {
+
+  if (!date) return true;
+
+  const timestamp = new Date(date).getTime();
+
+  if (!Number.isFinite(timestamp)) return false;
+
+  const from = document.getElementById("fromDate").value;
+  const to = document.getElementById("toDate").value;
+
+  if (from) {
+    const start = new Date(from + "T00:00:00").getTime();
+    if (timestamp < start) return false;
+  }
+
+  if (to) {
+    const end = new Date(to + "T23:59:59.999").getTime();
+    if (timestamp > end) return false;
+  }
+
+  return true;
+}
+
+// ------------------------------------
+// 9. Render map
+// ------------------------------------
+
+function renderMap() {
+
+  if (!timelineData) return;
+
+  routeLayer.clearLayers();
+  visitLayer.clearLayers();
+  rawLayer.clearLayers();
+
+  const routes = extractRoutes(timelineData);
+  const visits = extractVisits(timelineData);
+
+  let totalPoints = 0;
+  let totalDistance = 0;
+  let journeyCount = 0;
+  let visitCount = 0;
+
+  const bounds = [];
+
+  // Draw journeys
+
+  routes.forEach((route, index) => {
+
+    const filtered = route.points.filter(p =>
+      isInDateRange(p.time)
+    );
+
+    if (!filtered.length) return;
+
+    const coordinates = filtered.map(p => p.coords);
+
+    totalPoints += filtered.length;
+    journeyCount++;
+
+    coordinates.forEach(point => bounds.push(point));
+
+    // Calculate distance between consecutive GPS points
+
+    for (let i = 1; i < coordinates.length; i++) {
+      totalDistance += calculateDistance(
+        coordinates[i - 1],
+        coordinates[i]
+      );
+    }
+
+    const color = colors[index % colors.length];
+
+    if (coordinates.length >= 2) {
+
+      const line = L.polyline(coordinates, {
+        color,
+        weight: 3,
+        opacity: 0.8
+      }).addTo(routeLayer);
+
+      line.bindPopup(`
+        <b>Journey ${index + 1}</b><br>
+        Start: ${filtered[0].time || "Unknown"}<br>
+        End: ${filtered[filtered.length - 1].time || "Unknown"}<br>
+        GPS points: ${filtered.length}
+      `);
+
+    } else {
+
+      L.circleMarker(coordinates[0], {
+        radius: 5,
+        color,
+        fillOpacity: 0.8
+      }).addTo(routeLayer);
+
+    }
+
+    // Starting point
+
+    L.circleMarker(coordinates[0], {
+      radius: 5,
+      color: "#16a34a",
+      fillColor: "#16a34a",
+      fillOpacity: 1
+    })
+    .bindPopup("Journey start<br>" + filtered[0].time)
+    .addTo(routeLayer);
+
+    // Ending point
+
+    if (coordinates.length > 1) {
+
+      L.circleMarker(coordinates[coordinates.length - 1], {
+        radius: 5,
+        color: "#dc2626",
+        fillColor: "#dc2626",
+        fillOpacity: 1
+      })
+      .bindPopup("Journey end<br>" +
+        filtered[filtered.length - 1].time)
+      .addTo(routeLayer);
+
+    }
+
+  });
+
+  // Draw visited places
+
+  if (document.getElementById("showVisits").checked) {
+
+    visits.forEach(visit => {
+
+      if (!isInDateRange(visit.start)) return;
+
+      visitCount++;
+      bounds.push(visit.coords);
+
+      L.circleMarker(visit.coords, {
+        radius: 6,
+        color: "#7c3aed",
+        fillColor: "#a78bfa",
+        fillOpacity: 0.9,
+        weight: 2
+      })
+      .bindPopup(`
+        <b>${visit.type}</b><br>
+        Start: ${visit.start || "Unknown"}<br>
+        End: ${visit.end || "Unknown"}
+      `)
+      .addTo(visitLayer);
+
+    });
+
+  }
+
+  // Optional raw GPS points
+  // Split at gaps so unrelated positions
+  // are not connected.
+
+  if (document.getElementById("showRaw").checked) {
+
+    const raw = extractRawSignals(timelineData)
+      .filter(p =>
+        isInDateRange(p.time) &&
+        (!Number.isFinite(Number(p.accuracy)) ||
+          Number(p.accuracy) <= 200)
+      );
+
+    let group = [];
+
+    function drawRawGroup() {
+
+      if (group.length >= 2) {
+
+        L.polyline(
+          group.map(p => p.coords),
+          {
+            color: "#64748b",
+            weight: 2,
+            opacity: 0.45,
+            dashArray: "4,5"
+          }
+        ).addTo(rawLayer);
+
+      }
+
+      group = [];
+
+    }
+
+    raw.forEach(point => {
+
+      const previous = group[group.length - 1];
+
+      if (previous) {
+
+        const gap =
+          new Date(point.time) - new Date(previous.time);
+
+        // Break the line when GPS readings
+        // are more than 15 minutes apart.
+
+        if (gap > 15 * 60 * 1000 || gap < 0) {
+          drawRawGroup();
+        }
+
+      }
+
+      group.push(point);
+      bounds.push(point.coords);
+
+    });
+
+    drawRawGroup();
+
+  }
+
+  // Update statistics
+
+  document.getElementById("pointCount").textContent =
+    totalPoints.toLocaleString();
+
+  document.getElementById("journeyCount").textContent =
+    journeyCount.toLocaleString();
+
+  document.getElementById("visitCount").textContent =
+    visitCount.toLocaleString();
+
+  document.getElementById("distanceCount").textContent =
+    totalDistance.toFixed(1) + " km";
+
+  document.getElementById("status").textContent =
+    `Displaying ${journeyCount} journeys and ${visitCount} visits.`;
+
+  // Fit map to all visible locations
+
+  if (bounds.length) {
+
+    map.fitBounds(bounds, {
+      padding: [30, 30],
+      maxZoom: 15
+    });
+
+  }
+
+}
+
+// ------------------------------------
+// 10. Load JSON file
+// ------------------------------------
+
+document.getElementById("fileInput")
+  .addEventListener("change", async event => {
+
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    try {
+
+      document.getElementById("status").textContent =
+        "Reading Timeline data...";
+
+      const text = await file.text();
+
+      const data = JSON.parse(text);
+
+      if (!Array.isArray(data.semanticSegments)) {
+        throw new Error(
+          "This does not appear to be an Android Timeline export."
+        );
+      }
+
+      timelineData = data;
+
+      // Find available date range
+
+      const dates = [];
+
+      data.semanticSegments.forEach(segment => {
+
+        if (segment.startTime) {
+          dates.push(segment.startTime);
+        }
+
+        if (segment.endTime) {
+          dates.push(segment.endTime);
+        }
+
+      });
+
+      if (dates.length) {
+
+        const sorted = dates
+          .map(d => new Date(d))
+          .filter(d => !isNaN(d))
+          .sort((a, b) => a - b);
+
+        if (sorted.length) {
+
+          document.getElementById("fromDate").value =
+            sorted[0].toISOString().slice(0, 10);
+
+          document.getElementById("toDate").value =
+            sorted[sorted.length - 1]
+              .toISOString().slice(0, 10);
+
+        }
+
+      }
+
+      renderMap();
+
+    } catch (error) {
+
+      console.error(error);
+
+      document.getElementById("status").textContent =
+        "Error: " + error.message;
+
+      alert(error.message);
+
+    }
+
+  });
+
+// ------------------------------------
+// 11. Event listeners
+// ------------------------------------
+
+document.getElementById("fromDate")
+  .addEventListener("change", renderMap);
+
+document.getElementById("toDate")
+  .addEventListener("change", renderMap);
+
+document.getElementById("showVisits")
+  .addEventListener("change", renderMap);
+
+document.getElementById("showRaw")
+  .addEventListener("change", renderMap);
+
+document.getElementById("resetBtn")
+  .addEventListener("click", () => {
+
+    if (!timelineData) return;
+
+    document.getElementById("fromDate").value = "";
+    document.getElementById("toDate").value = "";
+
+    renderMap();
+
+  });
+
+
+// ============================================
+// GOOGLE TIMELINE ANIMATION ENGINE
+// ============================================
+
+const animationLayer = L.layerGroup().addTo(map);
+
+let animationFrame = null;
+let animationRunning = false;
+let animationStart = 0;
+let animationDuration = 60000;
+let animationTracks = [];
+let animationMarker = null;
+
+// --------------------------------------------
+// Prepare chronological journeys
+// --------------------------------------------
+
+function prepareAnimation() {
+
+  const routes = extractRoutes(timelineData);
+
+  animationTracks = routes
+    .map(route => ({
+      start: route.start,
+      points: route.points
+        .filter(p => p.time)
+        .sort((a, b) =>
+          new Date(a.time) - new Date(b.time)
+        )
+    }))
+    .filter(track => track.points.length > 0)
+    .sort((a, b) =>
+      new Date(a.start || a.points[0].time) -
+      new Date(b.start || b.points[0].time)
+    );
+
+  return animationTracks.length > 0;
+}
+
+// --------------------------------------------
+// Start animation
+// --------------------------------------------
+
+function playTimelineAnimation() {
+
+  if (!timelineData) {
+    alert("Please load your Timeline JSON first.");
+    return;
+  }
+
+  stopTimelineAnimation();
+
+  if (!prepareAnimation()) {
+    alert("No GPS route points found.");
+    return;
+  }
+
+  animationLayer.clearLayers();
+
+  // Hide the original static routes
+  map.removeLayer(routeLayer);
+
+  // Include all route points in map bounds
+  const allPoints = animationTracks.flatMap(track =>
+    track.points.map(p => p.coords)
+  );
+
+  if (allPoints.length) {
+    map.fitBounds(allPoints, { padding: [35, 35] });
+  }
+
+  // Create one empty polyline per journey
+  animationTracks.forEach((track, index) => {
+
+    track.drawn = [];
+    track.line = L.polyline([], {
+      color: colors[index % colors.length],
+      weight: 4,
+      opacity: 0.9
+    }).addTo(animationLayer);
+
+  });
+
+  // Moving location marker
+  animationMarker = L.circleMarker([0, 0], {
+    radius: 8,
+    color: "#ffffff",
+    weight: 3,
+    fillColor: "#ef4444",
+    fillOpacity: 1
+  }).addTo(animationLayer);
+
+  animationDuration =
+    Math.max(
+      5,
+      Number(document.getElementById("animationDuration").value) || 60
+    ) * 1000;
+
+  animationStart = performance.now();
+  animationRunning = true;
+
+  requestAnimationFrame(animateTimeline);
+}
+
+// --------------------------------------------
+// Animation loop
+// --------------------------------------------
+
+function updateDistanceCounter() {
+
+  let total = 0;
+  let travelled = 0;
+  let currentJourney = 0;
+
+  recordingTracks.forEach(track => {
+
+    for (let i = 1; i < track.points.length; i++) {
+
+      total += calculateDistance(
+        track.points[i - 1].coords,
+        track.points[i].coords
+      );
+
+    }
+
+    for (let i = 1; i < track.drawn.length; i++) {
+
+      travelled += calculateDistance(
+        track.drawn[i - 1],
+        track.drawn[i]
+      );
+
+    }
+
+  });
+
+  if (recordingMarker) {
+
+    const activeTrack = recordingTracks.find(track =>
+      track.drawn.length &&
+      track.drawn[track.drawn.length - 1] ===
+      recordingMarker.coords
+    );
+
+    if (activeTrack) {
+
+      for (let i = 1; i < activeTrack.drawn.length; i++) {
+
+        currentJourney += calculateDistance(
+          activeTrack.drawn[i - 1],
+          activeTrack.drawn[i]
+        );
+
+      }
+
+    }
+
+  }
+
+  document.getElementById("totalKm").textContent =
+    total.toFixed(1) + " km";
+
+  document.getElementById("travelledKm").textContent =
+    travelled.toFixed(1) + " km";
+
+  document.getElementById("currentKm").textContent =
+    currentJourney.toFixed(1) + " km";
+
+}
+
+function animateTimeline(now) {
+
+  if (!animationRunning) return;
+
+  const elapsed = now - animationStart;
+
+  const progress = Math.min(
+    elapsed / animationDuration,
+    1
+  );
+
+  // Total points across all journeys
+  const totalPoints = animationTracks.reduce(
+    (sum, track) => sum + track.points.length,
+    0
+  );
+
+  const target = Math.min(
+    totalPoints,
+    Math.floor(progress * totalPoints) + 1
+  );
+
+  let consumed = 0;
+  let lastPoint = null;
+  let lastTime = "";
+
+  for (const track of animationTracks) {
+
+    const remaining = target - consumed;
+
+    const count = Math.max(
+      0,
+      Math.min(track.points.length, remaining)
+    );
+
+    if (count > track.drawn.length) {
+
+      const newPoints = track.points.slice(
+        track.drawn.length,
+        count
+      );
+
+      track.drawn.push(
+        ...newPoints.map(p => p.coords)
+      );
+
+      track.line.setLatLngs(track.drawn);
+
+      const latest = newPoints[newPoints.length - 1];
+
+      lastPoint = latest.coords;
+      lastTime = latest.time;
+
+    }
+
+    consumed += track.points.length;
+
+    if (consumed >= target) break;
+
+  }
+
+  if (lastPoint) {
+
+    animationMarker.setLatLng(lastPoint);
+
+    animationMarker.bindPopup(
+      "Location time: " + lastTime
+    );
+
+    document.getElementById("status").textContent =
+      "Travel history playback: " +
+      Math.round(progress * 100) + "%";
+
+  }
+
+  if (progress >= 1) {
+
+  animationRunning = false;
+  animationFrame = null;
+
+  document.getElementById("status").textContent =
+    "Animation complete.";
+
+  map.addLayer(routeLayer);
+
+  return;
+}
+
+  animationFrame = requestAnimationFrame(animateTimeline);
+}
+
+// --------------------------------------------
+// Stop animation
+// --------------------------------------------
+
+function stopTimelineAnimation() {
+
+  animationRunning = false;
+
+  if (animationFrame !== null) {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+  }
+
+  map.addLayer(routeLayer);
+
+}
+
+
+
+// ============================================
+// DIRECT GEOGRAPHIC CANVAS VIDEO RENDERER
+// 1920 x 1080 | 30 FPS | No screen recording
+// No leaflet-image dependency
+// ============================================
+
+let recordingCanvas = null;
+let recordingContext = null;
+let recordingStream = null;
+let recorder = null;
+let recordingChunks = [];
+let recordingActive = false;
+let recordingFrame = null;
+let recordingStart = 0;
+let recordingDuration = 60000;
+
+let mapTileCanvas = null;
+let mapTileContext = null;
+let mapTileImages = [];
+let recordingTracks = [];
+let recordingEvents = [];
+let recordingEventIndex = 0;
+let recordingMarker = null;
+let recordingMapOrigin = null;
+let recordingZoom = null;
+
+// --------------------------------------------
+// 1. Load map tiles into a separate canvas
+// --------------------------------------------
+
+async function prepareMapCanvas() {
+
+  const width = 1080;
+  const height = 1920;
+
+  const zoom = map.getZoom();
+  const center = map.getCenter();
+
+  const layer = activeBaseLayer;
+
+  if (!layer || !map.hasLayer(layer)) {
+    throw new Error("No active map tile layer found.");
+  }
+
+  const tileSize = layer.getTileSize();
+
+  if (tileSize.x !== tileSize.y) {
+    throw new Error("Non-square map tiles are not supported.");
+  }
+
+  const size = tileSize.x;
+
+  recordingZoom = zoom;
+
+  // Geographic pixel position of the map center.
+
+  const centerPixel = map.project(center, zoom);
+
+  // Top-left geographic pixel position of output.
+
+  recordingMapOrigin = {
+    x: centerPixel.x - width / 2,
+    y: centerPixel.y - height / 2
+  };
+
+  mapTileCanvas = document.createElement("canvas");
+
+  mapTileCanvas.width = width;
+  mapTileCanvas.height = height;
+
+  mapTileContext = mapTileCanvas.getContext("2d", {
+    alpha: false
+  });
+
+  mapTileContext.fillStyle = "#e2e8f0";
+  mapTileContext.fillRect(0, 0, width, height);
+
+  const left = recordingMapOrigin.x;
+  const top = recordingMapOrigin.y;
+
+  const minX = Math.floor(left / size);
+  const maxX = Math.floor((left + width) / size);
+
+  const minY = Math.floor(top / size);
+  const maxY = Math.floor((top + height) / size);
+
+  const totalTiles = Math.pow(2, zoom);
+
+  mapTileImages = [];
+
+  const tiles = [];
+
+  for (let y = minY; y <= maxY; y++) {
+
+    if (y < 0 || y >= totalTiles) continue;
+
+    for (let x = minX; x <= maxX; x++) {
+
+      let tileX = x;
+
+      // Wrap horizontal world coordinates.
+
+      if (!layer.options.noWrap) {
+        tileX = ((x % totalTiles) + totalTiles) % totalTiles;
+      } else if (x < 0 || x >= totalTiles) {
+        continue;
+      }
+
+      const coords = {
+        x: tileX,
+        y,
+        z: zoom
+      };
+
+      const url = layer.getTileUrl(coords);
+
+      tiles.push({
+        url,
+        x,
+        y
+      });
+
+    }
+
+  }
+
+  document.getElementById("status").textContent =
+    "Loading " + tiles.length + " map tiles...";
+
+  // Load all required geographic tiles.
+
+  const loadedTiles = await Promise.all(
+    tiles.map(tile => {
+
+      return new Promise((resolve, reject) => {
+
+        const img = new Image();
+
+        // Essential for canvas export.
+
+        img.crossOrigin = "anonymous";
+
+        img.onload = () => {
+
+          resolve({
+            image: img,
+            x: tile.x,
+            y: tile.y
+          });
+
+        };
+
+        img.onerror = () => {
+
+          reject(
+            new Error(
+              "Could not load map tile. Check tile server CORS access: " +
+              tile.url
+            )
+          );
+
+        };
+
+        img.src = tile.url;
+
+      });
+
+    })
+  );
+
+  mapTileImages = loadedTiles;
+
+  // Draw all tiles onto the geographic background canvas.
+
+  for (const tile of mapTileImages) {
+
+    const x = tile.x * size - left;
+    const y = tile.y * size - top;
+
+    mapTileContext.drawImage(
+      tile.image,
+      x,
+      y,
+      size,
+      size
+    );
+
+  }
+
+}
+
+// --------------------------------------------
+// 2. Prepare chronological GPS animation
+// --------------------------------------------
+
+function prepareCanvasAnimation() {
+
+  const routes = extractRoutes(timelineData);
+
+  recordingTracks = routes.map((route, index) => {
+
+    const points = route.points
+      .filter(point =>
+        point.time && isInDateRange(point.time)
+      )
+      .sort((a, b) =>
+        new Date(a.time) - new Date(b.time)
+      );
+
+    return {
+      id: route.id,
+      color: colors[index % colors.length],
+      points,
+      drawn: []
+    };
+
+  }).filter(track => track.points.length > 0);
+
+  // Create one globally chronological GPS stream.
+
+  recordingEvents = [];
+
+  recordingTracks.forEach((track, trackIndex) => {
+
+    track.points.forEach((point, pointIndex) => {
+
+      recordingEvents.push({
+        trackIndex,
+        pointIndex,
+        time: point.time,
+        coords: point.coords
+      });
+
+    });
+
+  });
+
+  recordingEvents.sort((a, b) =>
+    new Date(a.time) - new Date(b.time)
+  );
+
+  recordingEventIndex = 0;
+
+  recordingMarker = null;
+  
+  updateDistanceCounter();
+
+  return recordingEvents.length > 0;
+
+}
+
+// --------------------------------------------
+// 3. Convert GPS coordinates to canvas pixels
+// --------------------------------------------
+
+function gpsToCanvas(coords) {
+
+  const point = map.project(
+    L.latLng(coords[0], coords[1]),
+    recordingZoom
+  );
+
+  return {
+    x: point.x - recordingMapOrigin.x,
+    y: point.y - recordingMapOrigin.y
+  };
+
+}
+
+// --------------------------------------------
+// 4. Render one video frame
+// --------------------------------------------
+
+function drawDistanceOverlay(ctx) {
+
+  let total = 0;
+  let travelled = 0;
+  let currentJourney = 0;
+
+  recordingTracks.forEach((track, index) => {
+
+    // Total distance across all selected journeys
+    for (let i = 1; i < track.points.length; i++) {
+      total += calculateDistance(
+        track.points[i - 1].coords,
+        track.points[i].coords
+      );
+    }
+
+    // Distance already animated
+    for (let i = 1; i < track.drawn.length; i++) {
+      travelled += calculateDistance(
+        track.drawn[i - 1],
+        track.drawn[i]
+      );
+    }
+
+    // Distance in the currently active journey
+    if (recordingMarker &&
+        recordingMarker.trackIndex === index) {
+
+      currentJourney = 0;
+
+      for (let i = 1; i < track.drawn.length; i++) {
+        currentJourney += calculateDistance(
+          track.drawn[i - 1],
+          track.drawn[i]
+        );
+      }
+
+    }
+
+  });
+
+  // Overlay positioning
+  const x = 35;
+  const y = 45;
+  const width = 430;
+  const height = 205;
+
+  ctx.save();
+
+  // Background
+  ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+  ctx.fillRect(x, y, width, height);
+
+  // Header
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 24px Arial";
+  ctx.fillText("TRAVEL STATISTICS", x + 22, y + 35);
+
+  // Divider
+  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  ctx.beginPath();
+  ctx.moveTo(x + 20, y + 50);
+  ctx.lineTo(x + width - 20, y + 50);
+  ctx.stroke();
+
+  // Total distance
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "16px Arial";
+  ctx.fillText("TOTAL DISTANCE", x + 22, y + 80);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 25px Arial";
+  ctx.fillText(total.toFixed(1) + " km", x + 22, y + 108);
+
+  // Distance travelled
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "16px Arial";
+  ctx.fillText("DISTANCE TRAVELLED", x + 22, y + 137);
+
+  ctx.fillStyle = "#4ade80";
+  ctx.font = "bold 25px Arial";
+  ctx.fillText(travelled.toFixed(1) + " km", x + 22, y + 165);
+
+  // Current journey
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "16px Arial";
+  ctx.fillText("CURRENT JOURNEY", x + 22, y + 190);
+
+  ctx.fillStyle = "#60a5fa";
+  ctx.font = "bold 25px Arial";
+
+  ctx.fillText(
+    currentJourney.toFixed(1) + " km",
+    x + 230,
+    y + 190
+  );
+
+  ctx.restore();
+
+}
+
+function renderRecordingFrame() {
+
+  const ctx = recordingContext;
+  updateDistanceCounter();
+  ctx.clearRect(0, 0, 1080, 1920);
+
+  // Background map tiles.
+
+  ctx.drawImage(
+    mapTileCanvas,
+    0,
+    0
+  );
+
+  // Draw every journey's accumulated GPS path.
+
+  recordingTracks.forEach(track => {
+
+    if (track.drawn.length < 2) return;
+
+    ctx.beginPath();
+
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.strokeStyle = track.color;
+
+    const first = gpsToCanvas(track.drawn[0]);
+
+    ctx.moveTo(first.x, first.y);
+
+    for (let i = 1; i < track.drawn.length; i++) {
+
+      const point = gpsToCanvas(track.drawn[i]);
+
+      ctx.lineTo(point.x, point.y);
+
+    }
+
+    ctx.stroke();
+
+  });
+
+  // Draw moving location marker.
+
+  if (recordingMarker) {
+
+    const point = gpsToCanvas(recordingMarker.coords);
+
+    // White outer circle.
+
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+
+    // Red inner circle.
+
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
+
+    ctx.fillStyle = "#ef4444";
+    ctx.fill();
+
+    // Subtle outline.
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#991b1b";
+    ctx.stroke();
+
+  }
+  // Draw distance statistics directly into the video
+  drawDistanceOverlay(ctx);
+
+}
+
+// --------------------------------------------
+// 5. Animation and recording clock
+// --------------------------------------------
+
+function runCanvasAnimation(now) {
+
+  if (!recordingActive) return;
+
+  const elapsed = now - recordingStart;
+
+  const progress = Math.min(
+    elapsed / recordingDuration,
+    1
+  );
+
+  const target = Math.min(
+    recordingEvents.length,
+    Math.floor(progress * recordingEvents.length) + 1
+  );
+
+  // Process newly reached GPS events only.
+
+  while (recordingEventIndex < target) {
+
+    const event = recordingEvents[recordingEventIndex];
+
+    const track = recordingTracks[event.trackIndex];
+
+    track.drawn.push(event.coords);
+
+    recordingMarker = event;
+
+    recordingEventIndex++;
+
+  }
+
+  // Render the latest frame.
+
+  renderRecordingFrame();
+
+  document.getElementById("status").textContent =
+    "Rendering timeline: " +
+    Math.round(progress * 100) + "%";
+
+  if (progress >= 1) {
+
+    recordingFrame = null;
+
+    finishCanvasRecording();
+
+    return;
+
+  }
+
+  recordingFrame = requestAnimationFrame(
+    runCanvasAnimation
+  );
+
+}
+
+// --------------------------------------------
+// 6. Start direct canvas recording
+// --------------------------------------------
+
+async function recordTimelineAnimation() {
+
+  if (!timelineData) {
+    alert("Load your Timeline JSON first.");
+    return;
+  }
+
+  if (recordingActive) return;
+
+  try {
+
+    stopTimelineAnimation();
+
+    if (!prepareCanvasAnimation()) {
+      throw new Error("No GPS points found in the selected dates.");
+    }
+
+    recordingActive = false;
+
+    document.getElementById("status").textContent =
+      "Preparing geographic canvas...";
+
+    // Prepare the 1920 x 1080 output canvas.
+
+    recordingCanvas = document.createElement("canvas");
+
+    recordingCanvas.width = 1080;
+    recordingCanvas.height = 1920;
+
+    recordingContext = recordingCanvas.getContext("2d", {
+      alpha: false
+    });
+
+    if (!recordingContext) {
+      throw new Error("Could not create recording canvas.");
+    }
+
+    // Load the selected map's geographic tiles.
+
+    await prepareMapCanvas();
+
+    // Find supported video codec.
+
+    const supportedTypes = [
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm"
+    ];
+
+    const mimeType = supportedTypes.find(type =>
+      MediaRecorder.isTypeSupported(type)
+    );
+
+    if (!mimeType) {
+      throw new Error("WebM recording is not supported.");
+    }
+
+    // Capture ONLY our custom canvas.
+
+    recordingStream = recordingCanvas.captureStream(30);
+
+    recordingChunks = [];
+
+    recorder = new MediaRecorder(recordingStream, {
+      mimeType,
+      videoBitsPerSecond: 12000000
+    });
+
+    recorder.ondataavailable = event => {
+
+      if (event.data && event.data.size > 0) {
+        recordingChunks.push(event.data);
+      }
+
+    };
+
+    recorder.onerror = event => {
+
+      console.error("MediaRecorder error:", event);
+
+      document.getElementById("status").textContent =
+        "Video encoding failed.";
+
+    };
+
+    recorder.onstop = () => {
+
+      const blob = new Blob(recordingChunks, {
+        type: mimeType
+      });
+
+      // Release the video stream.
+
+      recordingStream?.getTracks().forEach(track => {
+        track.stop();
+      });
+
+      recordingStream = null;
+      recorder = null;
+
+      recordingActive = false;
+      recordingFrame = null;
+
+      if (blob.size > 0) {
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = "timeline-animation.webm";
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, 60000);
+
+        document.getElementById("status").textContent =
+          "1920 x 1080 map video downloaded.";
+
+      } else {
+
+        document.getElementById("status").textContent =
+          "Recording produced an empty video.";
+
+      }
+
+    };
+
+    // Draw initial frame before recording.
+
+    renderRecordingFrame();
+
+    // Start encoder.
+
+    recorder.start(1000);
+
+    recordingDuration = Math.max(
+      5,
+      Math.min(
+        3600,
+        Number(
+          document.getElementById("animationDuration").value
+        ) || 60
+      )
+    ) * 1000;
+
+    recordingStart = performance.now();
+
+    recordingActive = true;
+
+    document.getElementById("status").textContent =
+      "Recording geographic map animation...";
+
+    recordingFrame = requestAnimationFrame(
+      runCanvasAnimation
+    );
+
+  } catch (error) {
+
+    console.error("Canvas recording failed:", error);
+
+    recordingActive = false;
+
+    if (recordingStream) {
+
+      recordingStream.getTracks().forEach(track => {
+        track.stop();
+      });
+
+    }
+
+    recordingStream = null;
+
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    } else {
+      recorder = null;
+    }
+
+    document.getElementById("status").textContent =
+      "Recording failed: " + error.message;
+
+    alert("Recording failed: " + error.message);
+
+  }
+
+}
+
+// --------------------------------------------
+// 7. Stop and finalize recording
+// --------------------------------------------
+
+function finishCanvasRecording() {
+
+  if (recordingFrame !== null) {
+
+    cancelAnimationFrame(recordingFrame);
+    recordingFrame = null;
+
+  }
+
+  recordingActive = false;
+
+  if (recorder && recorder.state === "recording") {
+
+    recorder.stop();
+
+  }
+
+}
+
+// --------------------------------------------
+// 8. Button connections
+// --------------------------------------------
+
+document.getElementById("playAnimation")
+  .addEventListener("click", () => {
+
+    if (recordingActive) {
+      alert("Stop recording before starting playback.");
+      return;
+    }
+
+    playTimelineAnimation();
+
+  });
+
+document.getElementById("recordAnimation")
+  .addEventListener("click", recordTimelineAnimation);
+
+document.getElementById("stopAnimation")
+  .addEventListener("click", () => {
+
+    if (recordingActive) {
+
+      finishCanvasRecording();
+
+    } else {
+
+      stopTimelineAnimation();
+
+      animationLayer.clearLayers();
+
+      document.getElementById("status").textContent =
+        "Animation stopped.";
+
+    }
+
+  });
+
+window.addEventListener("resize", () => {
+  setTimeout(() => {
+    map.invalidateSize();
+  }, 200);
+});
+</script>
+
+</body>
+</html>
